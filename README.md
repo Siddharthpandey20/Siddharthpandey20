@@ -114,6 +114,32 @@ The model may only write claims that cite numbered sentences from bank and insur
 
 </details>
 
+<a href="https://github.com/Siddharthpandey20/Snow-Care">
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/projects/snowcare-dark-m.svg">
+  <source media="(max-width: 600px)" srcset="assets/projects/snowcare-light-m.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/projects/snowcare-dark.svg">
+  <img alt="SnowCare: solo build, live on AWS. Picks the snowbound road to clear next so cut-off patients reach care first; an operator approves each recommendation." src="assets/projects/snowcare-light.svg" width="100%">
+</picture>
+</a>
+
+Decision support for winter-emergency control rooms: when snow closes village roads and machines are scarce, it recommends which road to clear next so patients with time-critical needs regain a route to care, and a person approves every move. On 237 km of mapped roads in Kashmir it reconnects **6 patients where a road-class order reconnects 0**, and it hits the proven optimum on **88 of 91** benchmark instances (road-class: 29). Solo build, serverless on AWS, with **606 automated tests and checks**. Built for WeMakeDevs × AWS Winter Hacks 2026.
+
+<a href="https://github.com/Siddharthpandey20/Snow-Care"><img src="assets/ui/btn-code.svg" height="30" alt="Code"></a>&nbsp;<a href="https://main.d24xogrppk4lkf.amplifyapp.com/"><img src="assets/ui/btn-live.svg" height="30" alt="Live App"></a>&nbsp;<a href="https://www.youtube.com/watch?v=7vZTPZGd-YM"><img src="assets/ui/btn-demo.svg" height="30" alt="Demo Video"></a>
+
+<details>
+<summary><b>Engineering deep-dive</b></summary>
+<br>
+
+- **Medical access, not road class.** A road earns credit only when it opens a complete route to a patient's clinician-assigned facility, weighted by urgency and deadline, per hour of machine work. A machine must reach the road over passable roads and finish within its shift, and a lookahead replays the rest of the shift for the top four candidates before recommending. No AI model sits in the decision path: every recommendation shows its arithmetic, the alternatives, and why other roads are infeasible.
+- **People decide, and every decision is audited.** Operators approve, reject or override with a reason. DynamoDB writes the new state and its audit event in one conditional transaction, so two concurrent approvals cannot both succeed and stale submissions get `409`.
+- **Built for no signal.** Field crews report from an installable PWA in English or Hindi. Reports queue in IndexedDB and sync exactly once, with client IDs as idempotency keys, and a report that contradicts the plan blocks approval until an operator decides. Gzip plus ETag/304 cuts a 504 KB road picture to 87 KB, and to 192 bytes when nothing changed.
+- **Serverless on AWS.** One SAM template: API Gateway → Lambda running FastAPI, DynamoDB, S3, Step Functions Express replaying three strategies in parallel, and optional Cognito roles. The planner is pure Python with no AWS imports, so the same code runs in tests, locally and in Lambda. Field links store only a SHA-256 hash of their key, expire within 72 hours and show roads only, never medical data.
+- **Real map data, measured honestly.** 256 road links built reproducibly from Overture Maps and Copernicus DEM on AWS Open Data. An exhaustive branch-and-bound solver measures the optimality gap (lookahead 88/91, plain greedy 81, road-class 29); patient, snow and machine inputs are synthetic, and the write-up says so.
+- **Tested end to end.** 321 backend tests, 108 frontend tests and 177 Playwright browser checks (offline reload, idempotent retry, the Hindi journey, 320 px layouts, axe-core), all in CI alongside checks that regenerate the scenarios and results.
+
+</details>
+
 <a href="https://github.com/Siddharthpandey20/CausalLine">
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/projects/causalline-dark-m.svg">
@@ -241,7 +267,7 @@ Receipts go through OCR, LLM parsing and categorisation into a per-user FAISS in
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/stack/stack-dark-m.svg">
   <source media="(max-width: 600px)" srcset="assets/stack/stack-light-m.svg">
   <source media="(prefers-color-scheme: dark)" srcset="assets/stack/stack-dark.svg">
-  <img alt="Tech stack. Languages: Python, TypeScript, JavaScript, C++, C, SQL. Backend: FastAPI, Node.js, Express, Prisma, SQLAlchemy, Pydantic, Zod, LiveKit. Data: PostgreSQL, pgvector, SQLite, Redis, Celery, BullMQ, RabbitMQ, ChromaDB, FAISS. AI: OpenAI Agents SDK, LangChain, LangGraph, Gemini, Ollama. ML: PyTorch, scikit-learn, XGBoost, LightGBM, OR-Tools. Frontend: React, Next.js, Vite. DevOps: Docker, GitHub Actions, Git, pytest, n8n." src="assets/stack/stack-light.svg" width="100%">
+  <img alt="Tech stack. Languages: Python, TypeScript, JavaScript, C++, C, SQL. Backend: FastAPI, Node.js, Express, Prisma, SQLAlchemy, Pydantic, Zod, LiveKit, REST, WebSockets, SSE. Data: PostgreSQL, pgvector, SQLite, Redis, Celery, BullMQ, RabbitMQ, ChromaDB, FAISS. AI: OpenAI Agents SDK, LangChain, LangGraph, Gemini, Ollama, Sentence Transformers, hybrid search. ML: PyTorch, scikit-learn, XGBoost, LightGBM, OR-Tools, NetworkX, SUMO. Frontend: React, Next.js, Vite, Tailwind CSS, MapLibre GL, PWA. Cloud (AWS): Lambda, API Gateway, DynamoDB, Step Functions, S3, Cognito, SAM, Amplify. DevOps: Docker, GitHub Actions, Git, pytest, Vitest, Playwright, n8n." src="assets/stack/stack-light.svg" width="100%">
 </picture>
 
 <p align="center"><img src="assets/ui/divider.svg" width="100%" alt=""></p>

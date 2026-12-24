@@ -590,6 +590,103 @@ def motif_zeroguess(p):
     return s
 
 
+def motif_snowcare(p):
+    """Approve, then a machine clears two snowbound segments; the village's route to hospital opens."""
+    T = 8.4
+    s = inset(p)
+    s += text(16, 24, "next clearance · 2 machines · 12 h", 10.5, p["muted"], MONO)
+    N = {"H": (40, 158), "J1": (104, 158), "J2": (152, 104), "V1": (214, 58), "V2": (210, 156)}
+    snow = dict(stroke=p["acc2"], dash="1.5 4.5")
+
+    def seg(a, b):
+        return f'M{N[a][0]},{N[a][1]} L{N[b][0]},{N[b][1]}'
+    # open highway, and the district road a road-class order would clear first (it reconnects no one)
+    s += f'<path d="{seg("H", "J1")}" stroke="{p["text2"]}" stroke-width="2.6" stroke-linecap="round" opacity="0.7"/>'
+    for a, b in (("J1", "J2"), ("J2", "V1"), ("J1", "V2")):
+        s += (f'<path d="{seg(a, b)}" fill="none" stroke="{snow["stroke"]}" stroke-width="2.4" stroke-linecap="round" '
+              f'stroke-dasharray="{snow["dash"]}" opacity="0.85"/>')
+    s += text(158, 152, "MDR", 8.5, p["muted"], MONO, anchor="middle")
+    s += text(72, 152, "NH", 8.5, p["muted"], MONO, anchor="middle")
+    # recommended route glows while it waits for approval
+    s += (f'<path d="M{N["J1"][0]},{N["J1"][1]} L{N["J2"][0]},{N["J2"][1]} L{N["V1"][0]},{N["V1"][1]}" fill="none" '
+          f'stroke="{p["acc"]}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0">'
+          f'{loop("opacity", T, [(0.3, 0), (0.5, 0.22), (0.8, 0.1), (1.0, 0.22), (1.2, 0)])}</path>')
+    # clearing: each segment turns solid as the machine passes
+    for (a, b), (t0, t1) in ((("J1", "J2"), (1.25, 2.4)), (("J2", "V1"), (2.6, 3.8))):
+        s += (f'<path d="{seg(a, b)}" fill="none" stroke="{p["acc"]}" stroke-width="2.8" stroke-linecap="round" '
+              f'pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" opacity="0">'
+              f'{loop("stroke-dashoffset", T, [(t0, 100), (t1, 0)])}{window(T, t0, T - 0.3, 0.1)}</path>')
+    # the reopened route back to hospital
+    s += (f'<path id="sc_route" d="M{N["V1"][0]},{N["V1"][1]} L{N["J2"][0]},{N["J2"][1]} L{N["J1"][0]},{N["J1"][1]} '
+          f'L{N["H"][0]},{N["H"][1]}" fill="none" stroke="none"/>')
+    s += packet("sc_route", T, 3.95, 4.9, p["ok"], 3.8)
+    # nodes
+    for k in ("J1", "J2"):
+        x, y = N[k]
+        s += f'<circle cx="{x}" cy="{y}" r="4" fill="{p["chip"]}" stroke="{p["text2"]}" stroke-width="1.4"/>'
+    hx, hy = N["H"]
+    s += (f'<rect x="{hx - 11}" y="{hy - 11}" width="22" height="22" rx="5" fill="{p["chip"]}" stroke="{p["acc2"]}" '
+          f'stroke-width="1.5"/><path d="M{hx},{hy - 6} V{hy + 6} M{hx - 6},{hy} H{hx + 6}" stroke="{p["bad"]}" '
+          f'stroke-width="2.6" stroke-linecap="round"/>')
+    s += text(hx, hy + 26, "hospital", 9, p["muted"], MONO, anchor="middle")
+    for k, lab, lx, ly, anc in (("V1", "Budnamal", -15, -4, "end"), ("V2", "village", 0, 24, "middle")):
+        x, y = N[k]
+        s += (f'<path d="M{x - 9},{y + 6} V{y - 2} L{x},{y - 9} L{x + 9},{y - 2} V{y + 6} Z" fill="{p["chip"]}" '
+              f'stroke="{p["text2"]}" stroke-width="1.4" stroke-linejoin="round"/>')
+        s += text(x + lx, y + ly, lab, 9, p["muted"], MONO, anchor=anc)
+    # the patient waiting in the village: red and pulsing until the route opens, then green
+    px, py = N["V1"][0] + 13, N["V1"][1] - 8
+    s += (f'<circle cx="{px}" cy="{py}" r="3.6" fill="{p["bad"]}"/>'
+          f'<circle cx="{px}" cy="{py}" r="3.6" fill="none" stroke="{p["bad"]}" stroke-width="1.3">'
+          f'<animate attributeName="r" values="3.6;9" dur="1.6s" repeatCount="indefinite"/>'
+          f'<animate attributeName="opacity" values="0.9;0" dur="1.6s" repeatCount="indefinite"/></circle>'
+          f'<circle cx="{px}" cy="{py}" r="4.6" fill="{p["ok"]}" opacity="0">{window(T, 4.9, T - 0.3, 0.15)}</circle>'
+          f'<circle cx="{px}" cy="{py}" r="4.6" fill="none" stroke="{p["ok"]}" stroke-width="1.5" opacity="0">'
+          f'{loop("r", T, [(4.9, 4.6), (5.7, 13)])}{window(T, 4.9, 5.7, 0.08)}</circle>')
+    # the machine
+    # the machine parks just short of the village instead of on top of it
+    (ax, ay), (bx, by), (cx, cy) = N["J1"], N["J2"], N["V1"]
+    l1, l2 = math.hypot(bx - ax, by - ay), math.hypot(cx - bx, cy - by)
+    ex, ey = cx - (cx - bx) * 15 / l2, cy - (cy - by) * 15 / l2
+    s += f'<path id="sc_mach" d="M{ax},{ay} L{bx},{by} L{f(ex)},{f(ey)}" fill="none" stroke="none"/>'
+    mid = l1 / (l1 + l2 - 15)
+    kp = f"0;0;{mid:.3f};{mid:.3f};1;1"
+    kt = ";".join(f"{v / T:.4f}" for v in (0, 1.25, 2.4, 2.6, 3.8)) + ";1"
+    s += (f'<g opacity="0">{window(T, 0.15, T - 0.2, 0.15)}<g>'
+          f'<animateMotion dur="{f(T)}s" repeatCount="indefinite" keyPoints="{kp}" keyTimes="{kt}" calcMode="linear">'
+          f'<mpath href="#sc_mach" xlink:href="#sc_mach"/></animateMotion>'
+          f'<rect x="-7" y="-6" width="14" height="12" rx="3" fill="{p["warn"]}" stroke="{p["inset"]}" stroke-width="1.5"/>'
+          f'<rect x="-9" y="3" width="18" height="3" rx="1.5" fill="{p["warn"]}"/></g></g>')
+    # comparison panel
+    px0 = 258
+    s += f'<line x1="{px0 - 12}" y1="40" x2="{px0 - 12}" y2="180" stroke="{p["insetB"]}"/>'
+    s += text(px0, 54, "road-class order", 9, p["muted"], MONO)
+    s += (f'<text x="{px0}" y="74" font-family="{MONO}" font-size="11"><tspan fill="{p["bad"]}" font-weight="700" '
+          f'font-size="15">0</tspan></text>' + text(px0 + 15, 74, "reconnected", 11, p["text2"], MONO))
+    s += f'<line x1="{px0}" y1="86" x2="354" y2="86" stroke="{p["insetB"]}"/>'
+    s += text(px0, 104, "SnowCare", 9, p["acc"], MONO, "700")
+    digits = ""
+    for k in range(7):
+        if k == 0:
+            pts = [(0, 1), (5.0, 0), (T - 0.3, 1)]
+        elif k < 6:
+            pts = [(0, 0), (5.0 + 0.1 * (k - 1), 1), (5.0 + 0.1 * k, 0)]
+        else:
+            pts = [(0, 0), (5.5, 1), (T - 0.3, 0)]
+        digits += (f'<text x="{px0}" y="124" font-family="{MONO}" font-size="15" font-weight="700" '
+                   f'fill="{p["ok"] if k else p["muted"]}" opacity="{1 if k == 0 else 0}">{k}'
+                   f'{loop("opacity", T, pts, 0, "discrete")}</text>')
+    s += digits + text(px0 + 15, 124, "reconnected", 11, p["text2"], MONO)
+    # human approval: pending, then approved
+    s += (f'<g opacity="0">{window(T, 0.3, 0.95, 0.1)}<rect x="{px0}" y="148" width="96" height="24" rx="9" '
+          f'fill="{p["warn"]}" fill-opacity="0.12" stroke="{p["warn"]}" stroke-opacity="0.6"/>'
+          + text(px0 + 48, 164, "approve?", 10.5, p["warn"], MONO, "600", "middle") + '</g>')
+    s += (f'<g opacity="0">{window(T, 0.95, T - 0.3, 0.12)}<rect x="{px0}" y="148" width="96" height="24" rx="9" '
+          f'fill="{p["ok"]}" fill-opacity="0.14" stroke="{p["ok"]}" stroke-opacity="0.6"/>'
+          + text(px0 + 48, 164, "✓ approved", 10.5, p["ok"], MONO, "600", "middle") + '</g>')
+    return s
+
+
 def motif_causalline(p):
     T = 8.4
     s = inset(p)
@@ -772,19 +869,23 @@ PROJECTS = [
          tag=["Answers from bank and insurance PDFs only when", "every sentence matches a quote, or says no proof."],
          tag_m=["Answers from bank and insurance PDFs", "only when every sentence matches a", "quote, or says it has no proof."],
          chips=["FastAPI", "Postgres + pgvector", "Gemini", "SSE", "Docker"], motif=motif_zeroguess),
-    dict(slug="causalline", idx="03", name="CausalLine", pill="LEAD DEVELOPER · RESEARCH",
+    dict(slug="snowcare", idx="03", name="SnowCare", pill="SOLO BUILD · LIVE ON AWS",
+         tag=["Picks the snowbound road to clear next so cut-off", "patients reach care first; an operator approves each."],
+         tag_m=["Picks the snowbound road to clear next", "so cut-off patients reach care first;", "an operator approves each."],
+         chips=["FastAPI", "Lambda", "DynamoDB", "Step Functions", "React PWA"], motif=motif_snowcare),
+    dict(slug="causalline", idx="04", name="CausalLine", pill="LEAD DEVELOPER · RESEARCH",
          tag=["Recovers multi-agent LLM workflows after prompt", "injection, replaying only the work it influenced."],
          tag_m=["Recovers multi-agent LLM workflows", "after prompt injection, replaying only", "the work it influenced."],
          chips=["Python 3.11", "Provenance", "Counterfactuals", "600+ tests"], motif=motif_causalline),
-    dict(slug="studyai", idx="04", name="Study AI", pill="3RD PLACE · APIHUB 2025",
+    dict(slug="studyai", idx="05", name="Study AI", pill="3RD PLACE · APIHUB 2025",
          tag=["Turns notes into six kinds of study material, with", "grounded document Q&A and shared study groups."],
          tag_m=["Turns notes into six kinds of study", "material, with grounded document Q&A", "and shared study groups."],
          chips=["FastAPI", "SQLAlchemy", "FAISS + BM25", "OAuth 2.0"], motif=motif_studyai),
-    dict(slug="proveit", idx="05", name="Prove It", pill="TOP 20 OF 702 · FLIP THE SWITCH",
+    dict(slug="proveit", idx="06", name="Prove It", pill="TOP 20 OF 702 · FLIP THE SWITCH",
          tag=["Bug reports must reproduce in a locked-down sandbox", "before a maintainer reads them."],
          tag_m=["Bug reports must reproduce in a", "locked-down sandbox before a", "maintainer reads them."],
          chips=["Docker", "Claude Code", "Codex", "325 tests · CI"], motif=motif_proveit),
-    dict(slug="lumen", idx="06", name="Lumen", pill="2ND PLACE (NATIONAL) · HACK-A-SOL",
+    dict(slug="lumen", idx="07", name="Lumen", pill="2ND PLACE (NATIONAL) · HACK-A-SOL",
          tag=["Reads receipts with an LLM, categorises spending,", "and answers questions from the user's own records."],
          tag_m=["Reads receipts with an LLM,", "categorises spending, and answers", "questions from your own records."],
          chips=["FastAPI", "PostgreSQL", "React + TS", "FAISS", "Gemini"], motif=motif_lumen),
@@ -950,12 +1051,17 @@ STACK = [
                   ("Gemini", "googlegemini"), ("Ollama", "ollama"), ("Sentence Transformers", "huggingface"),
                   ("Hybrid search · BM25 + RRF", None)]),
     ("ML & Optimisation", [("PyTorch", "pytorch"), ("scikit-learn", "scikitlearn"), ("XGBoost", None),
-                           ("LightGBM", None), ("OR-Tools CP-SAT", "google"), ("SUMO", None)]),
-    ("Frontend", [("React", "react"), ("Next.js", "nextdotjs"), ("Vite", "vite")]),
+                           ("LightGBM", None), ("OR-Tools CP-SAT", "google"), ("NetworkX", None), ("SUMO", None)]),
+    ("Frontend", [("React", "react"), ("Next.js", "nextdotjs"), ("Vite", "vite"), ("Tailwind CSS", "tailwindcss"),
+                  ("MapLibre GL", "maplibre"), ("PWA · IndexedDB", "pwa")]),
+    ("Cloud · AWS", [("Lambda", "@cloud"), ("API Gateway", "@cloud"), ("DynamoDB", "@cloud"),
+                     ("Step Functions", "@cloud"), ("S3", "@cloud"), ("Cognito", "@cloud"), ("AWS SAM", "@cloud"),
+                     ("Amplify", "@cloud")]),
     ("DevOps & Tooling", [("Docker", "docker"), ("GitHub Actions", "githubactions"), ("Git", "git"),
-                          ("pytest", "pytest"), ("n8n", "n8n")]),
+                          ("pytest", "pytest"), ("Vitest", "vitest"),
+                          ("Playwright", None), ("n8n", "n8n")]),
 ]
-_SI = {"c": "A8B9CC", "celery": "37814A", "cplusplus": "00599C", "docker": "2496ED", "express": "0A0A0A", "fastapi": "009688", "git": "F03C2E", "githubactions": "2088FF", "google": "4285F4", "googlegemini": "8E75B2", "huggingface": "FFD21E", "javascript": "F7DF1E", "langchain": "7FC8FF", "langgraph": "7FC8FF", "livekit": "FFFFFF", "n8n": "FF91AC", "nextdotjs": "000000", "nodedotjs": "5FA04E", "ollama": "000000", "postgresql": "4169E1", "prisma": "2D3748", "pydantic": "E92063", "pytest": "0A9EDC", "python": "3776AB", "pytorch": "EE4C2C", "rabbitmq": "FF6600", "react": "61DAFB", "redis": "FF4438", "scikitlearn": "F7931E", "sqlalchemy": "D71F00", "sqlite": "003B57", "typescript": "3178C6", "vite": "9135FF", "zod": "408AFF"}
+_SI = {"c": "A8B9CC", "celery": "37814A", "cplusplus": "00599C", "docker": "2496ED", "express": "0A0A0A", "fastapi": "009688", "git": "F03C2E", "githubactions": "2088FF", "google": "4285F4", "googlegemini": "8E75B2", "huggingface": "FFD21E", "javascript": "F7DF1E", "langchain": "7FC8FF", "langgraph": "7FC8FF", "livekit": "FFFFFF", "n8n": "FF91AC", "nextdotjs": "000000", "nodedotjs": "5FA04E", "ollama": "000000", "postgresql": "4169E1", "prisma": "2D3748", "pydantic": "E92063", "pytest": "0A9EDC", "python": "3776AB", "pytorch": "EE4C2C", "rabbitmq": "FF6600", "react": "61DAFB", "redis": "FF4438", "scikitlearn": "F7931E", "sqlalchemy": "D71F00", "sqlite": "003B57", "typescript": "3178C6", "vite": "9135FF", "zod": "408AFF", "tailwindcss": "06B6D4", "maplibre": "396CB2", "pwa": "5A0FC8", "vitest": "6E9F18"}
 
 
 def icon_path(slug):
@@ -1012,7 +1118,14 @@ def stack(p, mobile=False):
             if x + w > max_x and x > x_start:
                 x, y = x_start, y + h + gap
             ic = ""
-            if slug:
+            if slug == "@cloud":
+                # generic cloud glyph for AWS services (no brand marks)
+                ox, oy = x + 12, y + (h - isz) / 2
+                k = isz / 24
+                ic = (f'<path transform="translate({f(ox)},{f(oy)}) scale({f(k)})" fill="none" stroke="{p["acc2"]}" '
+                      f'stroke-width="2.2" stroke-linejoin="round" d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 '
+                      f'9.2 4.7 4.7 0 0 0 7 18.5z"/>')
+            elif slug:
                 sc = isz / 24
                 ic = (f'<path transform="translate({f(x + 12)},{f(y + (h - isz) / 2)}) scale({f(sc)})" '
                       f'fill="{icon_color(slug, p)}" d="{icon_path(slug)}"/>')
